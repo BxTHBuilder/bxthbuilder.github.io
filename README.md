@@ -1,14 +1,14 @@
-# BxTH Black Box planner
+# Black Box planner
 
-A to-scale seating and stage planner for the Bronx Theater High School black box. Students drag platforms, risers and chairs onto the floor plan, and the tool checks that everything fits.
+A to-scale seating and stage planner for a black box theater. Students drag platforms, risers and chairs onto the floor plan, and the tool checks that everything fits.
 
 It is one file, `index.html`. There is nothing to install or build.
 
 ## What it does
 
-- Draws the room to scale from hand measurements: 54'-1" wide, 35'-0" deep
+- Draws the room to scale from hand measurements
 - Adds single platforms (4 chairs), 2-platform risers (12 chairs), 3-platform risers (16 chairs), chairs and bare stage platforms
-- Stops at 14 platforms, the number the school owns
+- Stops at 14 platforms, the number available
 - Warns when a piece crosses a wall or column, or sits within 3 ft of a door
 - Includes starter layouts, a tape measure, undo, a printable picture, and layout codes for sharing
 
@@ -30,7 +30,7 @@ Everything is in the script near the bottom of `index.html`. All sizes are in in
 
 | To change | Edit |
 | --- | --- |
-| Number of platforms owned | `STOCK` |
+| Number of platforms available | `STOCK` |
 | Piece sizes and chair counts | `K` |
 | Starter layouts | `PRE` |
 | Walls and columns | `WALL`, `FREE`, `INNER`, and the drawing in `room` |
