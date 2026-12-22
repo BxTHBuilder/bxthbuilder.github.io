@@ -49,7 +49,7 @@ aside{overflow:auto;padding:14px 16px}
 <style>
 main{position:relative;background:#33302d;overflow:hidden}
 #stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-#stage [data-i]{cursor:move}#stage.tape{cursor:crosshair}
+#stage [data-i]{cursor:move}#stage.tape,#stage.box,#stage.box [data-i]{cursor:crosshair}#stage [data-g]{cursor:move!important}
 #tools{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #tools button{pointer-events:auto;background:#fff;color:#171615}#tools button[aria-pressed=true]{background:var(--tape)}
 #stat{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
@@ -57,7 +57,7 @@ main{position:relative;background:#33302d;overflow:hidden}
 </style>
 <main>
 <svg id="stage" role="group" aria-label="Floor plan of the black box"></svg>
-<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="snap" aria-pressed="true">Snap 6"</button><button id="meas" aria-pressed="false">Tape measure</button></div>
+<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="psel" aria-pressed="false">Select</button><button id="snap" aria-pressed="true">Snap 6"</button><button id="solid" aria-pressed="true">No overlap</button><button id="meas" aria-pressed="false">Tape measure</button></div>
 <div id="stat" role="status"></div>
 </main>
 
@@ -105,7 +105,7 @@ const ft=n=>{n=Math.round(n);return Math.floor(n/12)+"'-"+n%12+'"'};
 const WALL=[[0,0],[309,0],[309,20],[340,20],[340,0],[649,0],[649,176],[527,176],[527,420],[0,420]];
 const FREE=[[13,0],[309,0],[309,20],[340,20],[340,0],[636,0],[636,21],[649,21],[649,176],[527,176],[527,420],[0,420],[0,20],[13,20]];
 const INNER=[[309,20],[340,20],[636,21],[527,176],[13,20]];
-const DOORS=[{n:'39" door',z:[31,384,39,36]},{n:'28" door',z:[221,384,28,36]},{n:'Double doors',z:[453,384,64,36]},{n:'Laundry door',z:[491,356,36,34]}];
+const DOORS=[{n:'39" door',z:[31,384,39,36]},{n:'Double doors',z:[453,384,64,36]},{n:'Laundry door',z:[491,356,36,34]}];
 const COL=['#ffd400','#ff6fae','#ff8f2b','#57b4f7','#4bcb79','#f4f1ea','#f0575a','#b9a68c'],CN=['Yellow','Pink','Orange','Blue','Green','White','Red','Wood'];
 const STOCK=14; // platforms available; pl below is how many each piece uses
 const K={
@@ -124,7 +124,7 @@ cat:{n:'Catwalk',t:'8 ft wide runway, 76 seats',i:[...[178,226].flatMap(y=>[48,1
 ...[[81.5,180],[117.5,180],[286.5,0],[322.5,0]].flatMap(([y,r])=>[0,1,2,3,6,7,8,9,10,11,12,13].map(j=>['chair',36+j*24,y,r])),
 ...[142,166,238,262].map(y=>['chair',421.5,y,270])]},
 empty:{n:'Empty room',t:'Start from nothing',i:[]}};
-let D=null,skip=false,S={name:'',items:[]},sel=null,hist=[],hi=-1,V={x:324,y:215,k:1},snap=true,meas=false,tape=null,nid=1;
+let D=null,skip=false,S={name:'',items:[]},sel=null,hist=[],hi=-1,V={x:324,y:215,k:1},snap=true,solid=true,meas=false,boxing=false,mar=null,grp=new Set(),tape=null,nid=1;
 const num=(v,a,b,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const mk=(t,x,y,r=0,rows,per,w,d)=>{const k=K[t],o={i:nid++,t,x,y,r,w:w||k.w,d:d||k.d,h:0,c:k.c,l:''};if(k.ch)o.ch=k.ch;if(k.rows){o.rows=rows||k.rows;o.per=per||k.per;size(o)}return o};
 const size=o=>{o.w=o.per*20;o.d=o.rows*36};
@@ -161,35 +161,40 @@ for(const{z:[x,y,w,h]}of DOORS)s+=`<rect x="${x}" y="${y}" width="${w}" height="
 s+=`<path d="M31 420h39v5h-39zM221 420h28v5h-28zM453 420h64v5h-64zM527 356h5v34h-5z" fill="${paper?'#fff':'#33302d'}"/><g fill="none" stroke="${wl}"><path d="M31 420v39a39 39 0 0 0 39-39M221 420v28a28 28 0 0 0 28-28M453 420v32a32 32 0 0 0 32-32a32 32 0 0 0 32 32v-32M527 390h34a34 34 0 0 0-34-34"/></g>`;
 s+=`<g font-size="11" fill="${tx}"><text x="76" y="442">39" door</text><text x="255" y="442">28" door</text><text x="446" y="442" text-anchor="end">Double doors</text><text x="566" y="378">Laundry</text></g>`;return s};
 const order=()=>[...S.items].sort((a,b)=>z(a)-z(b)),z=o=>({area:0,chair:1.5,actor:1.6,pool:2,light:3}[K[o.t].s]??1);
-const things=paper=>order().map(o=>`<g data-i="${o.i}"><g transform="translate(${o.x} ${o.y}) rotate(${o.r})">${shape(o)}</g>${label(o,paper)}</g>`).join('');
+const things=paper=>order().map(o=>`<g data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''}><g transform="translate(${o.x} ${o.y}) rotate(${o.r})">${shape(o)}</g>${label(o,paper)}</g>`).join('');
 
-const st=$('stage'),cur=()=>S.items.find(o=>o.i===sel);
+const st=$('stage'),cur=()=>S.items.find(o=>o.i===sel),members=()=>grp.size?S.items.filter(o=>grp.has(o.i)):[];
 st.innerHTML='<g id="gr"></g><g id="gi"></g><g id="gs"></g>';$('gr').innerHTML=room(false);
 function view(){const b=st.getBoundingClientRect();if(!b.width)return;const w=b.width/V.k,h=b.height/V.k;st.setAttribute('viewBox',`${V.x-w/2} ${V.y-h/2} ${w} ${h}`)}
 let auto=true;function fit(){const b=st.getBoundingClientRect();if(!b.width)return;auto=true;const small=b.width<600&&sel,k=Math.min(b.width/685,Math.max(80,b.height-(small?56:110))/490);V={x:324,y:222+(small?16/k:0),k};view();draw()}
 function draw(){$('gi').innerHTML=things(false);const o=cur();let s='';
-for(const q of S.items)if(out(q)||blocks(q).length)s+=`<polygon points="${pts(q).join(' ')}" fill="none" stroke="#ff4b4b" stroke-width="${3/V.k}"/>`;
+for(const q of S.items)if(out(q))s+=`<polygon points="${pts(q).join(' ')}" fill="none" stroke="#ff4b4b" stroke-width="${3/V.k}"/>`;
 if(o){const a=o.r*Math.PI/180,L=o.d/2+26/V.k,hx=o.x+Math.sin(a)*L,hy=o.y-Math.cos(a)*L;s+=`<polygon points="${pts(o,-3/V.k).join(' ')}" fill="none" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}"/><g data-h="1" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="${20/V.k}" fill="#0000"/><circle cx="${hx}" cy="${hy}" r="${9/V.k}" fill="#fff" stroke="#171615" stroke-width="${2/V.k}"/></g>`}
+for(const q of members())s+=`<polygon points="${pts(q,-3/V.k).join(' ')}" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}" pointer-events="none"/>`;
+if(mar){const[a,b]=mar;s+=`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(a[0]-b[0])}" height="${Math.abs(a[1]-b[1])}" fill="#ffd400" fill-opacity=".15" stroke="#ffd400" stroke-width="${2/V.k}"/>`}
 if(tape){const[a,b]=tape,d=Math.hypot(b[0]-a[0],b[1]-a[1]);s+=`<path d="M${a}L${b}" stroke="#ffd400" stroke-width="${3/V.k}"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-8/V.k}" font-size="${18/V.k}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#171615" stroke-width="${5/V.k}" paint-order="stroke">${ft(d)}</text>`}
 $('gs').innerHTML=s;stat()}
 const used=()=>S.items.reduce((a,o)=>a+(K[o.t].pl||0),0);let note='',nt=0,nu=0;
-const room4=t=>{const l=STOCK-used(),n=K[t].pl||0;if(n<=l)return true;note=l>0?`Only ${l} platform${l>1?'s':''} left. This needs ${n}.`:`All ${STOCK} platforms are in use.`;nu=used();clearTimeout(nt);nt=setTimeout(()=>{note='';stat()},3500);stat();return false};
+const room4=t=>need(K[t].pl||0),need=n=>{const l=STOCK-used();if(n<=l)return true;note=l>0?`Only ${l} platform${l>1?'s':''} left. This needs ${n}.`:`All ${STOCK} platforms are in use.`;nu=used();clearTimeout(nt);nt=setTimeout(()=>{note='';stat()},3500);stat();return false};
 function stat(){const u=used(),lf=STOCK-u;if(u!==nu)note='';$('left').textContent=lf<0?`${-lf} over the limit`:`${lf} of ${STOCK} platforms left`;$('left').className=lf<0?'no':'';for(const b of $('pal').querySelectorAll('button'))b.setAttribute('aria-disabled',!D&&(K[b.dataset.t].pl||0)>lf);
 const n=S.items.reduce((a,o)=>a+(o.rows?o.rows*o.per:o.t==='chair'?1:o.ch||0),0),ou=S.items.filter(out).length,bl=[...new Set(S.items.flatMap(blocks).map(d=>d.n))];
-const h=(meas&&!tape?'<span>Drag across the floor to measure</span>':'')+`<span>${n} chair${n===1?'':'s'}</span><span${u>STOCK?' class="bad"':''}>${u} of ${STOCK} platforms used</span>`+(note?`<span class="bad">${note}</span>`:'')+(ou?`<span class="bad">${ou} ${ou>1?'pieces cross':'piece crosses'} a wall or column</span>`:'')+bl.map(b=>`<span class="bad">${esc(b)} blocked</span>`).join('');if($('stat').innerHTML!==h)$('stat').innerHTML=h}
+const h=(meas&&!tape?'<span>Drag across the floor to measure</span>':boxing&&!grp.size?'<span>Drag a box around pieces, or tap each one</span>':'')+`<span>${n} chair${n===1?'':'s'}</span><span${u>STOCK?' class="bad"':''}>${u} of ${STOCK} platforms used</span>`+(note?`<span class="bad">${note}</span>`:'')+(ou?`<span class="bad">${ou} ${ou>1?'pieces cross':'piece crosses'} a wall or column</span>`:'')+bl.map(b=>`<span>In front of ${esc(b.toLowerCase())}</span>`).join('');if($('stat').innerHTML!==h)$('stat').innerHTML=h}
 
 // history
 const snapS=()=>JSON.stringify(S);
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);return true}catch{return null}}
 function save(){const j=snapS();if(j!==hist[hi]){hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>100)hist.shift();hi=hist.length-1}store('planner-now',j);btns()}
 function btns(){$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1}
-function go(d){if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);if(!cur())sel=null;$('name').value=S.name;store('planner-now',hist[hi]);btns();draw();side()}
-function load(s){S=s;sel=null;$('name').value=S.name;save();fit();side()}
-function pick(i){const was=sel;sel=i;draw();side();$('side').scrollTop=0}
+function go(d){if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);if(!cur())sel=null;grp=new Set(members().map(o=>o.i));$('name').value=S.name;store('planner-now',hist[hi]);btns();draw();side()}
+function load(s){S=s;sel=null;grp.clear();$('name').value=S.name;save();fit();side()}
+function setGrp(a){grp=new Set(a);sel=null;$('side').scrollTop=0;draw();side()}
+function setBox(on){boxing=on;$('psel').setAttribute('aria-pressed',on);st.classList.toggle('box',on);if(on&&meas)$('meas').click();draw()}
+function pick(i){const was=sel;grp.clear();sel=i;draw();side();$('side').scrollTop=0}
 
 // side panel
-function side(){const o=cur(),e=$('side');document.body.classList.toggle('sel',!!o);e.classList.toggle('none',!o);
-if(!o){e.innerHTML=`<h2>On the floor</h2>${S.items.length?`<div id="list">${S.items.map(q=>`<button data-p="${q.i}"><span>${esc(q.l||K[q.t].n)}</span><small>${ft(q.w)} x ${ft(q.d)}</small></button>`).join('')}</div>`:'<p>Nothing yet. Drag a piece from the sidebar onto the floor.</p>'}<p style="margin-top:14px"><small>Squares are 1 ft. The room is 54'-1" wide and 35'-0" deep. Dashed boxes mark 3 ft to keep clear at each door. This is a planning check, not a fire code approval.</small></p>`;return}
+function side(){const o=cur(),e=$('side'),m=members();document.body.classList.toggle('sel',!!o||!!m.length);e.classList.toggle('none',!o&&!m.length);
+if(m.length){e.innerHTML=`<div class="b"><h2 style="flex:1">${m.length} selected</h2><button data-a="done" style="flex:none">Done</button></div><div class="b"><button data-a="l">Turn left</button><button data-a="r">Turn right</button><button data-a="dup">Copy</button><button data-a="del">Delete</button></div><p><small>Drag any selected piece to move them all. Tap a piece to add it or take it out.</small></p>`;return}
+if(!o){e.innerHTML=`<h2>On the floor</h2>${S.items.length?`<div id="list">${S.items.map(q=>`<button data-p="${q.i}"><span>${esc(q.l||K[q.t].n)}</span><small>${ft(q.w)} x ${ft(q.d)}</small></button>`).join('')}</div>`:'<p>Nothing yet. Drag a piece from the sidebar onto the floor.</p>'}<p style="margin-top:14px"><small>Squares are 1 ft. The room is 54'-1" wide and 35'-0" deep. Dashed boxes mark 3 ft in front of the doors to try to keep clear. This is a planning aid, not a fire code approval.</small></p>`;return}
 const F=(id,t,v,a='')=>`<label>${t}<input id="f-${id}" data-f="${id}" type="number" inputmode="decimal" value="${v}" ${a}></label>`;
 e.innerHTML=`<div class="b"><h2 style="flex:1">${esc(K[o.t].n)}</h2><button data-a="done" style="flex:none">Done</button></div><p id="dim"></p>
 <div class="b"><button data-a="l">Turn left</button><button data-a="r">Turn right</button><button data-a="dup">Copy</button><button data-a="del">Delete</button></div>
@@ -200,47 +205,74 @@ ${F('bx','From left wall (in)',0)+F('by','From top wall (in)',0)+F('r','Angle (d
 ${K[o.t].ch?'<p><small>Copy adds another right beside this one. Seats face the turning handle.'+(K[o.t].fl?' This moves as one piece. The dashed front row sits on the floor.':'')+'</small></p>':''}${o.rows?'<p><small>Allows 20" per seat and 36" per row.</small></p>':''}`;live()}
 function live(){const o=cur();if(!o||!$('dim'))return;const b=box(o),set=(k,v)=>{const e=$('f-'+k);if(e&&document.activeElement!==e)e.value=Math.round(v*10)/10};set('bx',b[0]);set('by',b[1]);set('r',((o.r%360)+360)%360);if(!o.rows&&!K[o.t].ch){set('w',o.w);set('d',o.d)}
 $('dim').textContent=`${ft(o.w)} wide, ${ft(o.d)} deep`;$('dim').className='';if(out(o)){$('dim').textContent+='. Crosses a wall or column.';$('dim').className='no'}}
-const act=a=>{const o=cur();if(!o)return;if(a==='done')return pick(null);
-if(a==='l')o.r-=90;if(a==='r')o.r+=90;if(a==='del'){S.items=S.items.filter(q=>q!==o);save();return pick(null)}
+// group actions
+const ubox=m=>{const b=m.map(box);return[Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))]};
+const glaps=m=>{if(!solid)return false;const O=S.items.filter(q=>K[q.t].pl&&!m.includes(q));return m.some(o=>K[o.t].pl&&O.some(q=>Math.hypot(q.x-o.x,q.y-o.y)<(Math.hypot(q.w,q.d)+Math.hypot(o.w,o.d))/2&&hits(pts(o,.5),pts(q,.5))))};
+const shift=(m,x,y)=>m.forEach(o=>{o.x+=x;o.y+=y});
+const gsettle=m=>{if(!glaps(m))return;const X=new Set([0]),Y=new Set([0]),O=S.items.filter(q=>K[q.t].pl&&!m.includes(q)).map(box);
+for(const o of m)if(K[o.t].pl){const b=box(o);for(const c of O){X.add(c[0]-b[2]);X.add(c[2]-b[0]);Y.add(c[1]-b[3]);Y.add(c[3]-b[1])}}
+const C=[...X].flatMap(a=>[...Y].map(c=>[a,c])).sort((p,q)=>Math.hypot(...p)-Math.hypot(...q));for(const[a,c]of C){shift(m,a,c);if(!glaps(m))return;shift(m,-a,-c)}};
+const gsnap=m=>{if(snap){const b=ubox(m);shift(m,Math.round(b[0]/6)*6-b[0],Math.round(b[1]/6)*6-b[1])}};
+const gact=a=>{const m=members();if(a==='done'){setBox(false);return setGrp([])}
+if(a==='del'){S.items=S.items.filter(q=>!grp.has(q.i));save();return setGrp([])}
+if(a==='l'||a==='r'){const b=ubox(m),x=(b[0]+b[2])/2,y=(b[1]+b[3])/2,k=a==='r'?1:-1;for(const o of m){const u=o.x-x,v=o.y-y;o.x=x-v*k;o.y=y+u*k;o.r+=90*k}gsnap(m);gsettle(m);draw();return save()}
+if(a==='dup'){if(!need(m.reduce((n,o)=>n+(K[o.t].pl||0),0)))return;const b=ubox(m),w=b[2]-b[0],h=b[3]-b[1],c=m.map(o=>({...o,i:nid++}));S.items.push(...c);let ok=false;
+for(const[x,y]of[[w,0],[-w,0],[0,h],[0,-h]]){shift(c,x,y);if(!c.some(out)&&!glaps(c)){ok=true;break}shift(c,-x,-y)}if(!ok){shift(c,18,18);gsettle(c)}save();setGrp(c.map(o=>o.i))}};
+const act=a=>{if(grp.size)return gact(a);const o=cur();if(!o)return;if(a==='done')return pick(null);
+if(a==='l')o.r-=90;if(a==='r')o.r+=90;if(a==='l'||a==='r')settle(o);if(a==='del'){S.items=S.items.filter(q=>q!==o);save();return pick(null)}
 if(a==='dup'){if(!room4(o.t))return;const n={...o,i:nid++},A=o.r*Math.PI/180,W=['riser','riser12','riser16','p48','chair'].includes(o.t)?(o.t==='chair'?18:o.w):0; // platforms and chairs copy side by side
-const go=f=>{n.x=o.x+(W?Math.cos(A)*W*f:18);n.y=o.y+(W?Math.sin(A)*W*f:18);return!out(n)};go(1)||go(-1)||go(1);S.items.push(n);save();return pick(n.i)}
+const go=f=>{n.x=o.x+(W?Math.cos(A)*W*f:18);n.y=o.y+(W?Math.sin(A)*W*f:18);return!out(n)&&!laps(n)};go(1)||go(-1)||(go(1),settle(n));S.items.push(n);save();return pick(n.i)}
 if(a==='front'||a==='back'){S.items=S.items.filter(q=>q!==o);a==='front'?S.items.push(o):S.items.unshift(o)}
 draw();live();save()};
 $('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)pick(+b.dataset.p);else if(b.dataset.c){cur().c=+b.dataset.c;for(const q of b.parentNode.children)q.setAttribute('aria-pressed',q===b);draw();save()}else act(b.dataset.a)});
 $('side').addEventListener('input',e=>{const o=cur(),f=e.target.dataset.f,v=e.target.value;if(!o||!f)return;if(f==='l')o.l=v;else{if(v===''||!Number.isFinite(+v))return;const b=box(o);
 if(f==='bx')o.x+=num(v,-200,900,0)-b[0];else if(f==='by')o.y+=num(v,-200,700,0)-b[1];else if(f==='r')o.r=num(v,-720,720,0);else if(f==='h')o.h=num(v,0,240,0);else if(f==='ch')o.ch=Math.round(num(v,0,K[o.t].ch,K[o.t].ch));
 else if(o.rows){o[f]=Math.round(num(v,1,f==='rows'?12:30,1));size(o)}else o[f]=num(v,1,f==='w'?700:500,1)}draw();live()});
-$('side').addEventListener('change',save);
+$('side').addEventListener('change',()=>{const o=cur();if(o){settle(o);draw();live()}save()});
 
 // pointer: drag a piece, turn it, pan, pinch, measure
 const P=new Map();let G=null;
 const at=e=>{const b=st.getBoundingClientRect();return[V.x+(e.clientX-b.left-b.width/2)/V.k,V.y+(e.clientY-b.top-b.height/2)/V.k]};
 const zoom=(f,p)=>{auto=false;const k=Math.min(8,Math.max(.25,V.k*f));f=k/V.k;V={k,x:p[0]-(p[0]-V.x)/f,y:p[1]-(p[1]-V.y)/f};view();draw()};
 st.addEventListener('pointerdown',e=>{if(e.button)return;st.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);document.activeElement?.blur?.();
-if(P.size===2){if(G?.m==='move'||G?.m==='turn')save();const[a,b]=[...P.values()];G={m:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
+if(P.size===2){if(G?.m==='move'||G?.m==='turn'||G?.m==='gmove')save();mar=null;const[a,b]=[...P.values()];G={m:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
 if(P.size>2)return;const p=at(e);if(meas){tape=[p,p];G={m:'tape'};return draw()}
 if(e.target.closest('[data-h]')){G={m:'turn'};return}
-const g=e.target.closest('[data-i]');if(g){const i=+g.dataset.i,o=S.items.find(q=>q.i===i);G={m:'move',o,dx:p[0]-o.x,dy:p[1]-o.y,sx:e.clientX,sy:e.clientY,i};return}
+const g=e.target.closest('[data-i]');if(g&&grp.has(+g.dataset.i)){G={m:'gmove',p,i:+g.dataset.i,sx:e.clientX,sy:e.clientY,at:members().map(o=>[o,o.x,o.y])};return}
+if(boxing||e.shiftKey){G={m:'box',p,i:g?+g.dataset.i:0,sx:e.clientX,sy:e.clientY,add:e.shiftKey};return}
+if(g){const i=+g.dataset.i,o=S.items.find(q=>q.i===i);G={m:'move',o,dx:p[0]-o.x,dy:p[1]-o.y,sx:e.clientX,sy:e.clientY,i};return}
 G={m:'pan',sx:e.clientX,sy:e.clientY,x:V.x,y:V.y}});
 st.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!G)return;P.set(e.pointerId,[e.clientX,e.clientY]);
 if(G.m==='pinch'){if(P.size<2)return;const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];V.x-=(c[0]-G.c[0])/V.k;V.y-=(c[1]-G.c[1])/V.k;if(G.d)zoom(d/G.d,at({clientX:c[0],clientY:c[1]}));G.d=d;G.c=c;return}
 const p=at(e);if(G.m==='tape'){tape[1]=p;return draw()}
+if(G.m==='gmove'||G.m==='box'){if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;if(G.m==='box'){mar=[G.p,p];return draw()}
+let x=p[0]-G.p[0],y=p[1]-G.p[1];if(snap){x=Math.round(x/6)*6;y=Math.round(y/6)*6}for(const[o,a,b]of G.at){o.x=a+x;o.y=b+y}gsettle(G.at.map(a=>a[0]));return draw()}
 if(G.m==='pan'){if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;auto=false;V.x=G.x-(e.clientX-G.sx)/V.k;V.y=G.y-(e.clientY-G.sy)/V.k;return view()}
 if(G.m==='turn'){const o=cur();let a=Math.atan2(p[0]-o.x,o.y-p[1])*180/Math.PI;o.r=snap?Math.round(a/15)*15:Math.round(a);draw();return live()}
 if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;const o=G.o;put(o,p[0]-G.dx,p[1]-G.dy);draw();live()});
 const up=e=>{if(!P.delete(e.pointerId)||!G)return;const g=G;if(P.size){if(g.m==='pinch')G={m:'pinch',d:0,c:[0,0]};return}G=null;
-if(g.m==='move'){if(g.on)save();if(sel!==g.i)pick(g.i)}else if(g.m==='turn')save();else if(g.m==='pan'&&!g.on&&sel)pick(null)};
+if(g.m==='gmove'){if(g.on)return save();return setGrp([...grp].filter(i=>i!==g.i))}
+if(g.m==='box'){const c=mar;mar=null;if(!g.on||!c)return setGrp(g.i?[...grp,g.i]:[]);const[a,b]=c,x=[a[0],b[0]].sort((p,q)=>p-q),y=[a[1],b[1]].sort((p,q)=>p-q),f=S.items.filter(o=>o.x>=x[0]&&o.x<=x[1]&&o.y>=y[0]&&o.y<=y[1]).map(o=>o.i);return setGrp(g.add?[...grp,...f]:f)}
+if(g.m==='move'){if(g.on)save();if(sel!==g.i)pick(g.i)}else if(g.m==='turn'){settle(cur());draw();live();save()}else if(g.m==='pan'&&!g.on&&(sel||grp.size))pick(null)};
 st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
 st.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),at(e))},{passive:false});
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
 if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='y')){e.preventDefault();return go(k==='y'||e.shiftKey?1:-1)}
-const o=cur();if(!o)return;if((e.ctrlKey||e.metaKey)&&k==='d'){e.preventDefault();return act('dup')}if(e.ctrlKey||e.metaKey)return;
-const m={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];if(m){e.preventDefault();const s=e.shiftKey?12:snap?6:1;o.x+=m[0]*s;o.y+=m[1]*s;draw();live();save()}
+if((e.ctrlKey||e.metaKey)&&k==='a'){e.preventDefault();return setGrp(S.items.map(q=>q.i))}
+if(grp.size){const v={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];if(v){e.preventDefault();const s=e.shiftKey?12:snap?6:1,m=members();shift(m,v[0]*s,v[1]*s);if(glaps(m))shift(m,-v[0]*s,-v[1]*s);draw();return save()}}
+const o=cur()||(grp.size?{}:null);if(!o)return;if((e.ctrlKey||e.metaKey)&&k==='d'){e.preventDefault();return act('dup')}if(e.ctrlKey||e.metaKey)return;
+const m={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];if(m){e.preventDefault();const s=e.shiftKey?12:snap?6:1;const px=o.x,py=o.y;o.x+=m[0]*s;o.y+=m[1]*s;if(laps(o)){o.x=px;o.y=py}draw();live();save()}
 else if(k==='delete'||k==='backspace'){e.preventDefault();act('del')}else if(k==='r')act(e.shiftKey?'l':'r');else if(k==='escape')act('done')});
 
 // buttons
 $('pal').innerHTML=Object.entries(K).filter(e=>!e[1].old).map(([t,k])=>{const o={...k,t,per:3,rows:2},m=k.s==='seats';if(m){o.w=60;o.d=72}const r=Math.max(o.w/44,o.d/36)*1.12;return`${k.g?`<h3>${k.g}</h3>`:''}<button data-t="${t}"><svg viewBox="${-22*r} ${-18*r} ${44*r} ${36*r}" aria-hidden="true"><rect x="${-22*r}" y="${-18*r}" width="${44*r}" height="${36*r}" fill="#151413"/>${shape(o)}</svg><span>${k.n}<small>${k.fl?`One piece, ${k.ch} chairs`:k.ch?`4x8 ft, ${k.ch} chairs`:t==='chair'?'17.5" x 21"':t==='p48'?'4x8 ft, no chairs':`${ft(k.w)} x ${ft(k.d)}`}</small></span></button>`}).join('');
-const put=(o,x,y)=>{o.x=x;o.y=y;if(snap){const q=box(o);o.x+=Math.round(q[0]/6)*6-q[0];o.y+=Math.round(q[1]/6)*6-q[1]}};
+// platforms and risers stop at each other's edges unless "No overlap" is off; loose chairs can go anywhere
+const laps=o=>solid&&!!K[o.t].pl&&S.items.some(q=>q!==o&&K[q.t].pl&&Math.hypot(q.x-o.x,q.y-o.y)<(Math.hypot(q.w,q.d)+Math.hypot(o.w,o.d))/2&&hits(pts(o,.5),pts(q,.5)));
+const settle=o=>{if(!laps(o))return;const x=o.x,y=o.y,b=box(o),L=x-b[0],T=y-b[1],X=[x],Y=[y];
+for(const q of S.items)if(q!==o&&K[q.t].pl){const c=box(q);X.push(c[0]-L,c[2]+L);Y.push(c[1]-T,c[3]+T)}
+const C=X.flatMap(a=>Y.map(c=>[a,c])).sort((p,q)=>Math.hypot(p[0]-x,p[1]-y)-Math.hypot(q[0]-x,q[1]-y));
+for(const inRoom of[true,false])for(const[a,c]of C){o.x=a;o.y=c;if(!(inRoom&&out(o))&&!laps(o))return}o.x=x;o.y=y};
+const put=(o,x,y)=>{o.x=x;o.y=y;if(snap){const q=box(o);o.x+=Math.round(q[0]/6)*6-q[0];o.y+=Math.round(q[1]/6)*6-q[1]}settle(o)};
 // drag out of the menu, or tap to drop in the middle
 $('pal').addEventListener('pointerdown',e=>{const b=e.target.closest('button');skip=false;if(b&&!e.button&&(STOCK-used()>=(K[b.dataset.t].pl||0)))D={t:b.dataset.t,b,x:e.clientX,y:e.clientY,id:e.pointerId}});
 addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<8)return;D.on=skip=true;try{D.b.setPointerCapture(D.id)}catch{}}
@@ -253,7 +285,9 @@ $('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(skip){sk
 while(S.items.some(o=>Math.abs(o.x-x)<4&&Math.abs(o.y-y)<4)&&y<340){x-=12;y+=12}const o=mk(b.dataset.t,x,y);put(o,x,y);S.items.push(o);save();pick(o.i)};
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);$('fit').onclick=fit;const mid=()=>[V.x,V.y];$('zin').onclick=()=>zoom(1.3,mid());$('zout').onclick=()=>zoom(1/1.3,mid());
 $('snap').onclick=e=>{snap=!snap;e.currentTarget.setAttribute('aria-pressed',snap)};
-$('meas').onclick=e=>{meas=!meas;tape=null;e.currentTarget.setAttribute('aria-pressed',meas);st.classList.toggle('tape',meas);if(meas&&sel)pick(null);draw()};
+$('solid').onclick=e=>{solid=!solid;e.currentTarget.setAttribute('aria-pressed',solid)};
+$('psel').onclick=()=>{setBox(!boxing);if(!boxing&&grp.size)setGrp([])};
+$('meas').onclick=e=>{meas=!meas;if(meas&&boxing)setBox(false);if(grp.size)setGrp([]);tape=null;e.currentTarget.setAttribute('aria-pressed',meas);st.classList.toggle('tape',meas);if(meas&&sel)pick(null);draw()};
 $('name').oninput=e=>S.name=e.target.value;$('name').onchange=save;
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('pre').innerHTML=Object.entries(PRE).map(([k,p])=>`<button data-k="${k}">${p.n}<small>${p.t}</small></button>`).join('');
