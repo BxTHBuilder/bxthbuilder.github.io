@@ -112,7 +112,8 @@ const K={
 riser:{n:'Single platform',s:'riser',w:96,d:48,c:3,ch:4,pl:1,g:'Audience'},
 riser12:{n:'2-platform riser',s:'riser',w:96,d:108,c:3,ch:12,rw:3,fl:1,pl:2},
 riser16:{n:'3-platform riser',s:'riser',w:96,d:130,c:3,ch:16,rw:4,fl:1,pl:3},chair:{n:'Chair',s:'chair',w:17.5,d:21,c:3},
-p48:{n:'Stage platform',s:'rect',w:96,d:48,c:7,pl:1,g:'Set pieces',lb:'Stage'}};
+p48:{n:'Stage platform',s:'rect',w:96,d:48,c:7,pl:1,g:'Set pieces',lb:'Stage'},
+curtain:{n:'Curtain',s:'curtain',w:96,d:4,c:6,ln:1},wall:{n:'Backdrop',s:'rect',w:96,d:4,c:5,ln:1}};
 const bank=(xs,ys,r=0)=>ys.flatMap(y=>xs.map(x=>['riser',x,y,r])),AIS=[95,191,335,431];
 const PRE={
 end:{n:'End stage',t:'Audience on one side',i:bank(AIS,[236,284,332])},
@@ -123,6 +124,10 @@ cat:{n:'Catwalk',t:'8 ft wide runway, 76 seats',i:[...[178,226].flatMap(y=>[48,1
 ...bank([72,216,312],[44],180),...bank([72,216,312],[360]),
 ...[[81.5,180],[117.5,180],[286.5,0],[322.5,0]].flatMap(([y,r])=>[0,1,2,3,6,7,8,9,10,11,12,13].map(j=>['chair',36+j*24,y,r])),
 ...[142,166,238,262].map(y=>['chair',421.5,y,270])]},
+cross:{n:'Catwalk with crossover',t:'Backdrop left, hidden path, 76 seats',i:[...[214,262].flatMap(y=>[98,194,290,386].map(x=>['p48',x,y])),
+...bank([146,242,338],[80],180),...bank([146,242,338],[396]),
+...[[117.5,180],[153.5,180],[322.5,0],[358.5,0]].flatMap(([y,r])=>Array.from({length:13},(_,j)=>['chair',98+j*24,y,r])),
+['curtain',287.5,54,0,0,0,479,4],['curtain',529,116,90,0,0,120,4],['curtain',46,107,90,0,0,102,4],['wall',46,238,90],['curtain',46,334,90,0,0,36,4]]},
 empty:{n:'Empty room',t:'Start from nothing',i:[]}};
 let D=null,skip=false,S={name:'',items:[]},sel=null,hist=[],hi=-1,V={x:324,y:215,k:1},snap=true,solid=true,meas=false,boxing=false,mar=null,grp=new Set(),tape=null,nid=1;
 const num=(v,a,b,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
@@ -140,6 +145,7 @@ const preset=k=>({name:PRE[k].n,items:PRE[k].i.map(a=>mk(...a))});
 const pts=(o,g=0)=>{const a=o.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a),w=Math.max(.1,o.w/2-g),d=Math.max(.1,o.d/2-g);return[[-w,-d],[w,-d],[w,d],[-w,d]].map(([x,y])=>[o.x+x*c-y*s,o.y+x*s+y*c])};
 const inside=([x,y],P)=>{let r=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,d]=P[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r};
 const hits=(A,B)=>{for(const P of[A,B])for(let i=0;i<P.length;i++){const[a,b]=P[i],[c,d]=P[(i+1)%P.length],n=[d-b,a-c],q=Q=>Q.map(p=>p[0]*n[0]+p[1]*n[1]),u=q(A),v=q(B);if(Math.max(...u)<=Math.min(...v)||Math.max(...v)<=Math.min(...u))return false}return true};
+const ends=o=>{const a=o.r*Math.PI/180,x=Math.cos(a)*o.w/2,y=Math.sin(a)*o.w/2;return[[o.x-x,o.y-y],[o.x+x,o.y+y]]};
 const box=o=>{const p=pts(o),X=p.map(a=>a[0]),Y=p.map(a=>a[1]);return[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]};
 const out=o=>{if(K[o.t].s==='pool')return false;const P=pts(o,1);return P.some(p=>!inside(p,FREE))||INNER.some(p=>inside(p,P))};
 const blocks=o=>K[o.t].soft?[]:DOORS.filter(({z:[x,y,w,h]})=>hits(pts(o,1),[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]));
@@ -147,11 +153,13 @@ const blocks=o=>K[o.t].soft?[]:DOORS.filter(({z:[x,y,w,h]})=>hits(pts(o,1),[[x,y
 // drawing: one function for the screen, the picture and the palette
 const shape=(o,ink='#171615')=>{const w=o.w,d=o.d,x=-w/2,y=-d/2,c=COL[o.c],R=(a,b,e,f,m='')=>`<rect x="${a}" y="${b}" width="${e}" height="${f}" ${m}/>`,A=`fill="${c}" stroke="${ink}" stroke-width="1"`;
 switch(K[o.t].s){
+case'curtain':{let q=`M${x} 0`;const n=Math.max(1,Math.round(w/12)),t=w/n/4;for(let i=0;i<n;i++)q+=`q${t} -5 ${t*2} 0t${t*2} 0`;return R(x,y-3,w,d+6,'fill="#0000"')+`<path d="${q}" fill="none" stroke="${c}" stroke-width="3"/>`}
 case'chair':return R(x,y,w,d,A)+R(x,-y-3.5,w,3.5,`fill="${ink}"`);
 case'riser':{const n=K[o.t].rw||1,m=K[o.t].ch/n,D=d/n,f=K[o.t].fl||0;let s=f?R(x+.6,y+.6,w-1.2,D-.6,`fill="${c}" fill-opacity=".1" stroke="${c}" stroke-width="1.2" stroke-dasharray="5 3"`):''; // f: front row sits on the floor
 for(let i=f;i<n;i++)s+=R(x,y+D*i,w,D,`fill="${COL[7]}" stroke="${ink}" stroke-width="1"`);for(let i=0,left=o.ch;i<n&&left>0;i++){const c=Math.min(m,left),q=w/c;left-=c;for(let j=0;j<c;j++){const a=x+q*(j+.5)-8.75,b=y+D*(i+1)-23;s+=R(a,b,17.5,21,A)+R(a,b+17.5,17.5,3.5,`fill="${ink}"`)}}return s}
 default:return R(x,y,w,d,A)}};
 const label=(o,paper)=>{const k=K[o.t],t=o.l||(k.s==='seats'?o.rows*o.per+' seats':['actor','light','chair','riser'].includes(k.s)||o.t==='cube'?'':k.lb||k.n),s=t+(o.h?` +${o.h}"`:'');if(!s)return'';
+if(k.ln){let a=((o.r%180)+180)%180;if(a>=90)a-=180;const t=a*Math.PI/180,x=o.x+Math.sin(t)*8,y=o.y-Math.cos(t)*8;return`<text transform="translate(${x} ${y}) rotate(${a})" font-size="10" font-weight="700" text-anchor="middle" fill="${paper?'#171615':'#fff'}">${esc(s)}</text>`}
 const thin=o.d<14||o.w<30,out=thin||['pool','area'].includes(k.s),b=box(o),y=k.s==='seats'||k.s==='riser'?o.y+4:out?(k.s==='area'?b[1]+14:k.s==='pool'?o.y+4:b[3]+11):o.y+3.5,fs=Math.min(12,Math.max(7,out||k.s==='seats'?11:(b[2]-b[0]-4)/s.length*1.9)),lit=out;
 return`<text x="${o.x}" y="${y}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="${paper||!lit?'#171615':'#fff'}" ${k.s==='seats'||k.s==='riser'?`stroke="${COL[o.c]}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"`:''}>${esc(s)}</text>`};
 const room=paper=>{const P=WALL.map(p=>p.join()).join(' '),wl=paper?'#171615':'#f4f1ea',fl=paper?'#fff':'#151413',g1=paper?'#ececec':'#262422',g5=paper?'#bbb':'#45413d',tx=paper?'#444':'#cfc9c0';let s=`<clipPath id="rc"><polygon points="${P}"/></clipPath><polygon points="${P}" fill="${fl}" stroke="${wl}" stroke-width="8"/><g clip-path="url(#rc)"><polygon points="${P}" fill="${fl}"/>`;
@@ -161,7 +169,8 @@ for(const{z:[x,y,w,h]}of DOORS)s+=`<rect x="${x}" y="${y}" width="${w}" height="
 s+=`<path d="M31 420h39v5h-39zM221 420h28v5h-28zM453 420h64v5h-64zM527 356h5v34h-5z" fill="${paper?'#fff':'#33302d'}"/><g fill="none" stroke="${wl}"><path d="M31 420v39a39 39 0 0 0 39-39M221 420v28a28 28 0 0 0 28-28M453 420v32a32 32 0 0 0 32-32a32 32 0 0 0 32 32v-32M527 390h34a34 34 0 0 0-34-34"/></g>`;
 s+=`<g font-size="11" fill="${tx}"><text x="76" y="442">39" door</text><text x="255" y="442">28" door</text><text x="446" y="442" text-anchor="end">Double doors</text><text x="566" y="378">Laundry</text></g>`;return s};
 const order=()=>[...S.items].sort((a,b)=>z(a)-z(b)),z=o=>({area:0,chair:1.5,actor:1.6,pool:2,light:3}[K[o.t].s]??1);
-const things=paper=>order().map(o=>`<g data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''}><g transform="translate(${o.x} ${o.y}) rotate(${o.r})">${shape(o)}</g>${label(o,paper)}</g>`).join('');
+const strips=()=>S.items.filter(o=>K[o.t].ln).map(o=>{const h=Math.max(12,28/V.k);return`<rect data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''} x="${-o.w/2}" y="${-h/2}" width="${o.w}" height="${h}" fill="#0000" transform="translate(${o.x} ${o.y}) rotate(${o.r})"/>`}).join('');
+const things=paper=>(paper?'':strips())+order().map(o=>`<g data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''}><g transform="translate(${o.x} ${o.y}) rotate(${o.r})">${shape(o)}</g>${label(o,paper)}</g>`).join('');
 
 const st=$('stage'),cur=()=>S.items.find(o=>o.i===sel),members=()=>grp.size?S.items.filter(o=>grp.has(o.i)):[];
 st.innerHTML='<g id="gr"></g><g id="gi"></g><g id="gs"></g>';$('gr').innerHTML=room(false);
@@ -169,7 +178,7 @@ function view(){const b=st.getBoundingClientRect();if(!b.width)return;const w=b.
 let auto=true;function fit(){const b=st.getBoundingClientRect();if(!b.width)return;auto=true;const small=b.width<600&&sel,k=Math.min(b.width/685,Math.max(80,b.height-(small?56:110))/490);V={x:324,y:222+(small?16/k:0),k};view();draw()}
 function draw(){$('gi').innerHTML=things(false);const o=cur();let s='';
 for(const q of S.items)if(out(q))s+=`<polygon points="${pts(q).join(' ')}" fill="none" stroke="#ff4b4b" stroke-width="${3/V.k}"/>`;
-if(o){const a=o.r*Math.PI/180,L=o.d/2+26/V.k,hx=o.x+Math.sin(a)*L,hy=o.y-Math.cos(a)*L;s+=`<polygon points="${pts(o,-3/V.k).join(' ')}" fill="none" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}"/><g data-h="1" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="${20/V.k}" fill="#0000"/><circle cx="${hx}" cy="${hy}" r="${9/V.k}" fill="#fff" stroke="#171615" stroke-width="${2/V.k}"/></g>`}
+if(o){const ln=K[o.t].ln,a=o.r*Math.PI/180,L=o.d/2+26/V.k,hx=o.x+Math.sin(a)*L,hy=o.y-Math.cos(a)*L;s+=`<polygon points="${pts(o,-3/V.k).join(' ')}" fill="none" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}"/>`+(ln?ends(o).map(([x,y],n)=>`<g data-e="${n}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="${20/V.k}" fill="#0000"/><rect x="${x-9/V.k}" y="${y-9/V.k}" width="${18/V.k}" height="${18/V.k}" rx="${3/V.k}" fill="#ffd400" stroke="#171615" stroke-width="${2/V.k}"/></g>`).join('')+(G?.m==='end'?`<text x="${o.x+Math.abs(Math.sin(o.r*Math.PI/180))*44/V.k}" y="${o.y+26/V.k}" font-size="${18/V.k}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#171615" stroke-width="${5/V.k}" paint-order="stroke">${ft(o.w)}</text>`:''):`<g data-h="1" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="${20/V.k}" fill="#0000"/><circle cx="${hx}" cy="${hy}" r="${9/V.k}" fill="#fff" stroke="#171615" stroke-width="${2/V.k}"/></g>`)}
 for(const q of members())s+=`<polygon points="${pts(q,-3/V.k).join(' ')}" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}" pointer-events="none"/>`;
 if(mar){const[a,b]=mar;s+=`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(a[0]-b[0])}" height="${Math.abs(a[1]-b[1])}" fill="#ffd400" fill-opacity=".15" stroke="#ffd400" stroke-width="${2/V.k}"/>`}
 if(tape){const[a,b]=tape,d=Math.hypot(b[0]-a[0],b[1]-a[1]);s+=`<path d="M${a}L${b}" stroke="#ffd400" stroke-width="${3/V.k}"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-8/V.k}" font-size="${18/V.k}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#171615" stroke-width="${5/V.k}" paint-order="stroke">${ft(d)}</text>`}
@@ -194,17 +203,17 @@ function pick(i){const was=sel;grp.clear();sel=i;draw();side();$('side').scrollT
 // side panel
 function side(){const o=cur(),e=$('side'),m=members();document.body.classList.toggle('sel',!!o||!!m.length);e.classList.toggle('none',!o&&!m.length);
 if(m.length){e.innerHTML=`<div class="b"><h2 style="flex:1">${m.length} selected</h2><button data-a="done" style="flex:none">Done</button></div><div class="b"><button data-a="l">Turn left</button><button data-a="r">Turn right</button><button data-a="dup">Copy</button><button data-a="del">Delete</button></div><p><small>Drag any selected piece to move them all. Tap a piece to add it or take it out.</small></p>`;return}
-if(!o){e.innerHTML=`<h2>On the floor</h2>${S.items.length?`<div id="list">${S.items.map(q=>`<button data-p="${q.i}"><span>${esc(q.l||K[q.t].n)}</span><small>${ft(q.w)} x ${ft(q.d)}</small></button>`).join('')}</div>`:'<p>Nothing yet. Drag a piece from the sidebar onto the floor.</p>'}<p style="margin-top:14px"><small>Squares are 1 ft. The room is 54'-1" wide and 35'-0" deep. Dashed boxes mark 3 ft in front of the doors to try to keep clear. This is a planning aid, not a fire code approval.</small></p>`;return}
+if(!o){e.innerHTML=`<h2>On the floor</h2>${S.items.length?`<div id="list">${S.items.map(q=>`<button data-p="${q.i}"><span>${esc(q.l||K[q.t].n)}</span><small>${K[q.t].ln?ft(q.w)+' long':`${ft(q.w)} x ${ft(q.d)}`}</small></button>`).join('')}</div>`:'<p>Nothing yet. Drag a piece from the sidebar onto the floor.</p>'}<p style="margin-top:14px"><small>Squares are 1 ft. The room is 54'-1" wide and 35'-0" deep. Dashed boxes mark 3 ft in front of the doors to try to keep clear. This is a planning aid, not a fire code approval.</small></p>`;return}
 const F=(id,t,v,a='')=>`<label>${t}<input id="f-${id}" data-f="${id}" type="number" inputmode="decimal" value="${v}" ${a}></label>`;
 e.innerHTML=`<div class="b"><h2 style="flex:1">${esc(K[o.t].n)}</h2><button data-a="done" style="flex:none">Done</button></div><p id="dim"></p>
 <div class="b"><button data-a="l">Turn left</button><button data-a="r">Turn right</button><button data-a="dup">Copy</button><button data-a="del">Delete</button></div>
 <div class="f"><label class="w">Label<input id="f-l" data-f="l" maxlength="40" value="${esc(o.l)}"></label>
-${o.rows?F('rows','Rows',o.rows,'min=1 max=12')+F('per','Seats per row',o.per,'min=1 max=30'):K[o.t].s==='chair'||(K[o.t].pl&&!K[o.t].ch)?'':K[o.t].ch?F('ch',`Chairs (0 to ${K[o.t].ch})`,o.ch,`min=0 max=${K[o.t].ch}`):F('w','Width (in)',o.w,'min=1')+F('d','Depth (in)',o.d,'min=1')}
+${o.rows?F('rows','Rows',o.rows,'min=1 max=12')+F('per','Seats per row',o.per,'min=1 max=30'):K[o.t].s==='chair'||(K[o.t].pl&&!K[o.t].ch)?'':K[o.t].ln?F('w','Length (in)',o.w,'min=12 class=w'):K[o.t].ch?F('ch',`Chairs (0 to ${K[o.t].ch})`,o.ch,`min=0 max=${K[o.t].ch}`):F('w','Width (in)',o.w,'min=1')+F('d','Depth (in)',o.d,'min=1')}
 ${F('bx','From left wall (in)',0)+F('by','From top wall (in)',0)+F('r','Angle (degrees)',0)}</div>
 <div class="sw">${COL.map((c,i)=>`<button data-c="${i}" aria-label="${CN[i]}" aria-pressed="${i===o.c}" style="background:${c}"></button>`).join('')}</div>
-${K[o.t].ch?'<p><small>Copy adds another right beside this one. Seats face the turning handle.'+(K[o.t].fl?' This moves as one piece. The dashed front row sits on the floor.':'')+'</small></p>':''}${o.rows?'<p><small>Allows 20" per seat and 36" per row.</small></p>':''}`;live()}
+${K[o.t].ln?'<p><small>Drag either yellow end to stretch it or point it anywhere. Drag the middle to move it.</small></p>':''}${K[o.t].ch?'<p><small>Copy adds another right beside this one. Seats face the turning handle.'+(K[o.t].fl?' This moves as one piece. The dashed front row sits on the floor.':'')+'</small></p>':''}${o.rows?'<p><small>Allows 20" per seat and 36" per row.</small></p>':''}`;live()}
 function live(){const o=cur();if(!o||!$('dim'))return;const b=box(o),set=(k,v)=>{const e=$('f-'+k);if(e&&document.activeElement!==e)e.value=Math.round(v*10)/10};set('bx',b[0]);set('by',b[1]);set('r',((o.r%360)+360)%360);if(!o.rows&&!K[o.t].ch){set('w',o.w);set('d',o.d)}
-$('dim').textContent=`${ft(o.w)} wide, ${ft(o.d)} deep`;$('dim').className='';if(out(o)){$('dim').textContent+='. Crosses a wall or column.';$('dim').className='no'}}
+$('dim').textContent=K[o.t].ln?`${ft(o.w)} long`:`${ft(o.w)} wide, ${ft(o.d)} deep`;$('dim').className='';if(out(o)){$('dim').textContent+='. Crosses a wall or column.';$('dim').className='no'}}
 // group actions
 const ubox=m=>{const b=m.map(box);return[Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))]};
 const glaps=m=>{if(!solid)return false;const O=S.items.filter(q=>K[q.t].pl&&!m.includes(q));return m.some(o=>K[o.t].pl&&O.some(q=>Math.hypot(q.x-o.x,q.y-o.y)<(Math.hypot(q.w,q.d)+Math.hypot(o.w,o.d))/2&&hits(pts(o,.5),pts(q,.5))))};
@@ -235,8 +244,9 @@ const P=new Map();let G=null;
 const at=e=>{const b=st.getBoundingClientRect();return[V.x+(e.clientX-b.left-b.width/2)/V.k,V.y+(e.clientY-b.top-b.height/2)/V.k]};
 const zoom=(f,p)=>{auto=false;const k=Math.min(8,Math.max(.25,V.k*f));f=k/V.k;V={k,x:p[0]-(p[0]-V.x)/f,y:p[1]-(p[1]-V.y)/f};view();draw()};
 st.addEventListener('pointerdown',e=>{if(e.button)return;st.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);document.activeElement?.blur?.();
-if(P.size===2){if(G?.m==='move'||G?.m==='turn'||G?.m==='gmove')save();mar=null;const[a,b]=[...P.values()];G={m:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
+if(P.size===2){if(G?.m==='move'||G?.m==='end'||G?.m==='turn'||G?.m==='gmove')save();mar=null;const[a,b]=[...P.values()];G={m:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
 if(P.size>2)return;const p=at(e);if(meas){tape=[p,p];G={m:'tape'};return draw()}
+const eh=e.target.closest('[data-e]');if(eh){const n=+eh.dataset.e;G={m:'end',n,f:ends(cur())[1-n]};return}
 if(e.target.closest('[data-h]')){G={m:'turn'};return}
 const g=e.target.closest('[data-i]');if(g&&grp.has(+g.dataset.i)){G={m:'gmove',p,i:+g.dataset.i,sx:e.clientX,sy:e.clientY,at:members().map(o=>[o,o.x,o.y])};return}
 if(boxing||e.shiftKey){G={m:'box',p,i:g?+g.dataset.i:0,sx:e.clientX,sy:e.clientY,add:e.shiftKey};return}
@@ -248,12 +258,16 @@ const p=at(e);if(G.m==='tape'){tape[1]=p;return draw()}
 if(G.m==='gmove'||G.m==='box'){if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;if(G.m==='box'){mar=[G.p,p];return draw()}
 let x=p[0]-G.p[0],y=p[1]-G.p[1];if(snap){x=Math.round(x/6)*6;y=Math.round(y/6)*6}for(const[o,a,b]of G.at){o.x=a+x;o.y=b+y}gsettle(G.at.map(a=>a[0]));return draw()}
 if(G.m==='pan'){if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;auto=false;V.x=G.x-(e.clientX-G.sx)/V.k;V.y=G.y-(e.clientY-G.sy)/V.k;return view()}
+if(G.m==='end'){const o=cur(),[fx,fy]=G.f,lim=(v,a,b)=>Math.min(b,Math.max(a,v));let x=p[0],y=p[1];
+if(snap){const t=Math.abs(Math.atan2(y-fy,x-fx)*180/Math.PI)%180;if(t<7||t>173)y=fy;else if(Math.abs(t-90)<7)x=fx}
+if(snap){if(x!==fx)x=Math.round(x/6)*6;if(y!==fy)y=Math.round(y/6)*6}if(x!==fx)x=lim(x,2,647);if(y!==fy)y=lim(y,2,418);
+const w=Math.hypot(x-fx,y-fy);if(w<12||w>700)return;o.w=w;o.x=(x+fx)/2;o.y=(y+fy)/2;o.r=(G.n?Math.atan2(y-fy,x-fx):Math.atan2(fy-y,fx-x))*180/Math.PI;draw();return live()}
 if(G.m==='turn'){const o=cur();let a=Math.atan2(p[0]-o.x,o.y-p[1])*180/Math.PI;o.r=snap?Math.round(a/15)*15:Math.round(a);draw();return live()}
 if(!G.on&&Math.hypot(e.clientX-G.sx,e.clientY-G.sy)<5)return;G.on=1;const o=G.o;put(o,p[0]-G.dx,p[1]-G.dy);draw();live()});
 const up=e=>{if(!P.delete(e.pointerId)||!G)return;const g=G;if(P.size){if(g.m==='pinch')G={m:'pinch',d:0,c:[0,0]};return}G=null;
 if(g.m==='gmove'){if(g.on)return save();return setGrp([...grp].filter(i=>i!==g.i))}
 if(g.m==='box'){const c=mar;mar=null;if(!g.on||!c)return setGrp(g.i?[...grp,g.i]:[]);const[a,b]=c,x=[a[0],b[0]].sort((p,q)=>p-q),y=[a[1],b[1]].sort((p,q)=>p-q),f=S.items.filter(o=>o.x>=x[0]&&o.x<=x[1]&&o.y>=y[0]&&o.y<=y[1]).map(o=>o.i);return setGrp(g.add?[...grp,...f]:f)}
-if(g.m==='move'){if(g.on)save();if(sel!==g.i)pick(g.i)}else if(g.m==='turn'){settle(cur());draw();live();save()}else if(g.m==='pan'&&!g.on&&(sel||grp.size))pick(null)};
+if(g.m==='move'){if(g.on)save();if(sel!==g.i)pick(g.i)}else if(g.m==='end'){draw();live();save()}else if(g.m==='turn'){settle(cur());draw();live();save()}else if(g.m==='pan'&&!g.on&&(sel||grp.size))pick(null)};
 st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
 st.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),at(e))},{passive:false});
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
@@ -265,7 +279,7 @@ const m={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];if
 else if(k==='delete'||k==='backspace'){e.preventDefault();act('del')}else if(k==='r')act(e.shiftKey?'l':'r');else if(k==='escape')act('done')});
 
 // buttons
-$('pal').innerHTML=Object.entries(K).filter(e=>!e[1].old).map(([t,k])=>{const o={...k,t,per:3,rows:2},m=k.s==='seats';if(m){o.w=60;o.d=72}const r=Math.max(o.w/44,o.d/36)*1.12;return`${k.g?`<h3>${k.g}</h3>`:''}<button data-t="${t}"><svg viewBox="${-22*r} ${-18*r} ${44*r} ${36*r}" aria-hidden="true"><rect x="${-22*r}" y="${-18*r}" width="${44*r}" height="${36*r}" fill="#151413"/>${shape(o)}</svg><span>${k.n}<small>${k.fl?`One piece, ${k.ch} chairs`:k.ch?`4x8 ft, ${k.ch} chairs`:t==='chair'?'17.5" x 21"':t==='p48'?'4x8 ft, no chairs':`${ft(k.w)} x ${ft(k.d)}`}</small></span></button>`}).join('');
+$('pal').innerHTML=Object.entries(K).filter(e=>!e[1].old).map(([t,k])=>{const o={...k,t,per:3,rows:2},m=k.s==='seats';if(m){o.w=60;o.d=72}const r=Math.max(o.w/44,o.d/36)*1.12;return`${k.g?`<h3>${k.g}</h3>`:''}<button data-t="${t}"><svg viewBox="${-22*r} ${-18*r} ${44*r} ${36*r}" aria-hidden="true"><rect x="${-22*r}" y="${-18*r}" width="${44*r}" height="${36*r}" fill="#151413"/>${shape(o)}</svg><span>${k.n}<small>${k.fl?`One piece, ${k.ch} chairs`:k.ch?`4x8 ft, ${k.ch} chairs`:t==='chair'?'17.5" x 21"':t==='p48'?'4x8 ft, no chairs':k.ln?'Drag to any length':`${ft(k.w)} x ${ft(k.d)}`}</small></span></button>`}).join('');
 // platforms and risers stop at each other's edges unless "No overlap" is off; loose chairs can go anywhere
 const laps=o=>solid&&!!K[o.t].pl&&S.items.some(q=>q!==o&&K[q.t].pl&&Math.hypot(q.x-o.x,q.y-o.y)<(Math.hypot(q.w,q.d)+Math.hypot(o.w,o.d))/2&&hits(pts(o,.5),pts(q,.5)));
 const settle=o=>{if(!laps(o))return;const x=o.x,y=o.y,b=box(o),L=x-b[0],T=y-b[1],X=[x],Y=[y];
@@ -305,7 +319,7 @@ $('cp').onclick=async()=>{$('code').value=enc();try{await navigator.clipboard.wr
 $('ld').onclick=()=>{try{load(dec($('code').value));$('dShare').close()}catch{$('msg').textContent="That code didn't work. Make sure the whole code was copied."}};
 // picture
 let dl=null;try{window.claude?.use?.('downloads')?.then(d=>dl=d,()=>{})}catch{}
-$('mk').onclick=async()=>{const c={};S.items.forEach(o=>{const n=(o.l||K[o.t].n)+(o.rows?` (${o.rows} x ${o.per})`:K[o.t].ch?`, ${o.ch} chairs`:o.t==='chair'?'':` ${ft(o.w)} x ${ft(o.d)}`);c[n]=(c[n]||0)+1});const L=Object.entries(c),per=Math.max(1,Math.ceil(L.length/3)),H=530+per*14+20,
+$('mk').onclick=async()=>{const c={};S.items.forEach(o=>{const n=(o.l||K[o.t].n)+(o.rows?` (${o.rows} x ${o.per})`:K[o.t].ch?`, ${o.ch} chairs`:o.t==='chair'?'':K[o.t].ln?`, ${ft(o.w)} long`:` ${ft(o.w)} x ${ft(o.d)}`);c[n]=(c[n]||0)+1});const L=Object.entries(c),per=Math.max(1,Math.ceil(L.length/3)),H=530+per*14+20,
 s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -50 690 ${H}" width="2070" height="${H*3}" font-family="Arial,sans-serif"><rect x="-20" y="-50" width="690" height="${H}" fill="#fff"/><text x="0" y="-22" font-size="20" font-weight="700">${esc(S.name||'Untitled layout')}</text><text x="649" y="-22" font-size="11" text-anchor="end">Black Box. 1 square = 1 ft</text>${room(true)}${things(true)}<g font-size="10">${L.map(([n,q],i)=>`<text x="${Math.floor(i/per)*220}" y="${482+i%per*14}">${q} x ${esc(n.length>38?n.slice(0,37)+'…':n)}</text>`).join('')}</g></svg>`;
 const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);try{await im.decode();const cv=document.createElement('canvas');cv.width=2070;cv.height=Math.round(H*3);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const u=cv.toDataURL('image/png'),fn=((S.name||'layout').replace(/[^\w -]/g,'')||'layout')+'.png';
 $('pic').innerHTML='<img alt="Printable plan of this layout"><p><small>Right-click, or press and hold, to save or copy the picture.</small></p>';$('pic').firstChild.src=u;
