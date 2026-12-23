@@ -52,7 +52,7 @@ main{position:relative;background:#33302d;overflow:hidden}
 #stage [data-i]{cursor:move}#stage.tape,#stage.box,#stage.box [data-i]{cursor:crosshair}#stage [data-g]{cursor:move!important}
 #tools{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #tools button{pointer-events:auto;background:#fff;color:#171615}#tools button[aria-pressed=true]{background:var(--tape)}
-#tools .ic{display:flex;align-items:center;gap:7px;padding-left:9px}#tools .ic svg{flex:none}
+#tools button{padding-inline:9px}#tools .ic{display:flex;align-items:center;gap:7px;padding-left:9px}#tools .ic svg{flex:none}
 #tools .tg{background:#fff;display:flex;align-items:center;gap:8px}.tg i{flex:none;width:38px;height:22px;border-radius:11px;background:#8b857c;position:relative;transition:background .15s}.tg i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
 #tools .tg[aria-pressed=true]{background:#fff}.tg[aria-pressed=true] i{background:#171615}.tg[aria-pressed=true] i::after{transform:translateX(16px);background:var(--tape)}
 #stat{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
@@ -60,7 +60,7 @@ main{position:relative;background:#33302d;overflow:hidden}
 </style>
 <main>
 <svg id="stage" role="group" aria-label="Floor plan of the black box"></svg>
-<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="psel" class="ic" aria-pressed="false" title="Select a group"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h3M18 3a2 2 0 0 1 2 2v2M3 11v3M3 18a2 2 0 0 0 2 2h2"/><path d="M11 10l10 4-4.4 1.8L14.600 20.500z" fill="currentColor"/></svg>Select</button><button id="meas" class="ic" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V10a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v8z"/><circle cx="9.500" cy="10.500" r="2.500"/><path d="M16 18h6v3M19 18v-2"/></svg>Tape measure</button><button id="snap" class="tg" aria-pressed="true"><i></i>Snap 6"</button><button id="solid" class="tg" aria-pressed="true"><i></i>No overlap</button></div>
+<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="psel" class="ic" aria-pressed="false" title="Select a group"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h3M18 3a2 2 0 0 1 2 2v2M3 11v3M3 18a2 2 0 0 0 2 2h2"/><path d="M11 10l10 4-4.4 1.8L14.600 20.500z" fill="currentColor"/></svg>Select</button><button id="meas" class="ic" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V10a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v8z"/><circle cx="9.500" cy="10.500" r="2.500"/><path d="M16 18h6v3M19 18v-2"/></svg>Tape measure</button><button id="snap" class="tg" aria-pressed="true"><i></i>Snap 6"</button><button id="over" class="tg" aria-pressed="false"><i></i>Grid</button><button id="solid" class="tg" aria-pressed="true"><i></i>No overlap</button></div>
 <div id="stat" role="status"></div>
 </main>
 
@@ -111,6 +111,8 @@ const INNER=[[309,20],[340,20],[636,21],[527,176],[13,20]];
 const DOORS=[{n:'39" door',z:[31,384,39,36]},{n:'Double doors',z:[453,384,64,36]},{n:'Laundry door',z:[491,356,36,34]}];
 const COL=['#ffd400','#ff6fae','#ff8f2b','#57b4f7','#4bcb79','#f4f1ea','#f0575a','#b9a68c'],CN=['Yellow','Pink','Orange','Blue','Green','White','Red','Wood'];
 const STOCK=14; // platforms available; pl below is how many each piece uses
+// Overhead grid, pipe centers in inches. Numbers count from the door wall, letters from the left wall. Pipes are 1.5" wide, spaced evenly between the measured ends.
+const PIPE={num:Array.from({length:8},(_,i)=>420-(48.75+i*(389.25-48.75)/7)),let:Array.from({length:8},(_,i)=>15.25+i*(515-15.25)/7),right:527};
 const K={
 riser:{n:'Single platform',s:'riser',w:96,d:48,c:3,ch:4,pl:1,g:'Audience'},
 riser12:{n:'2-platform riser',s:'riser',w:96,d:108,c:3,ch:12,rw:3,fl:1,pl:2},
@@ -132,7 +134,7 @@ cross:{n:'Catwalk with crossover',t:'Backdrop left, hidden path, 76 seats',i:[..
 ...[[117.5,180],[153.5,180],[322.5,0],[358.5,0]].flatMap(([y,r])=>Array.from({length:13},(_,j)=>['chair',98+j*24,y,r])),
 ['curtain',287.5,54,0,0,0,479,4],['curtain',529,116,90,0,0,120,4],['curtain',46,107,90,0,0,102,4],['wall',46,238,90],['curtain',46,334,90,0,0,36,4]]},
 empty:{n:'Empty room',t:'Start from nothing',i:[]}};
-let D=null,skip=false,S={name:'',items:[]},sel=null,hist=[],hi=-1,V={x:324,y:215,k:1},snap=true,solid=true,meas=false,boxing=false,mar=null,grp=new Set(),tape=null,nid=1;
+let D=null,skip=false,S={name:'',items:[]},sel=null,hist=[],hi=-1,V={x:324,y:215,k:1},snap=true,over=false,solid=true,meas=false,boxing=false,mar=null,grp=new Set(),tape=null,nid=1;
 const num=(v,a,b,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const mk=(t,x,y,r=0,rows,per,w,d)=>{const k=K[t],o={i:nid++,t,x,y,r,w:w||k.w,d:d||k.d,h:0,c:k.c,l:''};if(k.ch)o.ch=k.ch;if(k.rows){o.rows=rows||k.rows;o.per=per||k.per;size(o)}return o};
 const size=o=>{o.w=o.per*20;o.d=o.rows*36};
@@ -175,11 +177,16 @@ const order=()=>[...S.items].sort((a,b)=>z(a)-z(b)),z=o=>({area:0,chair:1.5,acto
 const strips=()=>S.items.filter(o=>K[o.t].ln).map(o=>{const h=Math.max(12,28/V.k);return`<rect data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''} x="${-o.w/2}" y="${-h/2}" width="${o.w}" height="${h}" fill="#0000" transform="translate(${o.x} ${o.y}) rotate(${o.r})"/>`}).join('');
 const things=paper=>(paper?'':strips())+order().map(o=>`<g data-i="${o.i}"${grp.has(o.i)?' data-g="1"':''}><g transform="translate(${o.x} ${o.y}) rotate(${o.r})">${shape(o)}</g>${label(o,paper)}</g>`).join('');
 
+const gridLay=(paper,k)=>{const w=Math.max(1.5,1.7/k),c=paper?'#7a4fd0':'#c9b3ff',e=paper?'#fff':'#151413',R=Math.max(7.5,8/k),N=[];
+PIPE.num.forEach((y,i)=>N.push([`M0 ${y}H${PIPE.right}`,-4-R,y,i+1]));PIPE.let.forEach((x,i)=>N.push([`M${x} 0V420`,x,-4-R,'ABCDEFGH'[i]]));
+return`<g pointer-events="none"><path d="${N.map(n=>n[0]).join('')}" stroke="${e}" stroke-opacity=".55" stroke-width="${w*2}" fill="none"/><path d="${N.map(n=>n[0]).join('')}" stroke="${c}" stroke-width="${w}" fill="none"/>${N.map(([,x,y,t])=>`<circle cx="${x}" cy="${y}" r="${R}" fill="${c}"/><text x="${x}" y="${y+R*.48}" font-size="${R*1.35}" font-weight="700" text-anchor="middle" fill="${paper?'#fff':'#151413'}">${t}</text>`).join('')}</g>`};
 const st=$('stage'),cur=()=>S.items.find(o=>o.i===sel),members=()=>grp.size?S.items.filter(o=>grp.has(o.i)):[];
-st.innerHTML='<g id="gr"></g><g id="gi"></g><g id="gs"></g>';$('gr').innerHTML=room(false);
+st.innerHTML='<g id="gr"></g><g id="gi"></g><g id="go"></g><g id="gs"></g>';$('gr').innerHTML=room(false);
 function view(){const b=st.getBoundingClientRect();if(!b.width)return;const w=b.width/V.k,h=b.height/V.k;st.setAttribute('viewBox',`${V.x-w/2} ${V.y-h/2} ${w} ${h}`)}
-let auto=true;function fit(){const b=st.getBoundingClientRect();if(!b.width)return;auto=true;const small=b.width<600&&sel,k=Math.min(b.width/685,Math.max(80,b.height-(small?56:110))/490);V={x:324,y:222+(small?16/k:0),k};view();draw()}
-function draw(){$('gi').innerHTML=things(false);const o=cur();let s='';
+let auto=true;function fit(){const b=st.getBoundingClientRect();if(!b.width)return;auto=true;
+const sm=b.width<600,T=$('tools').offsetHeight?$('tools').offsetHeight+18:8,B=($('stat').offsetHeight||30)+18,free=Math.max(60,b.height-T-B),y0=over?(sm?-48:-22):-8,y1=462,W=over?(sm?735:712):685,k=Math.min(b.width/W,free/(y1-y0)); // keep the room clear of the buttons
+V={x:over?(sm?302:313):324,y:(y0+y1)/2+(b.height/2-T-free/2)/k,k};view();draw()}
+function draw(){$('gi').innerHTML=things(false);$('go').innerHTML=over?gridLay(false,V.k):'';const o=cur();let s='';
 for(const q of S.items)if(out(q))s+=`<polygon points="${pts(q).join(' ')}" fill="none" stroke="#ff4b4b" stroke-width="${3/V.k}"/>`;
 if(o){const ln=K[o.t].ln,a=o.r*Math.PI/180,L=o.d/2+26/V.k,hx=o.x+Math.sin(a)*L,hy=o.y-Math.cos(a)*L;s+=`<polygon points="${pts(o,-3/V.k).join(' ')}" fill="none" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}"/>`+(ln?ends(o).map(([x,y],n)=>`<g data-e="${n}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="${20/V.k}" fill="#0000"/><rect x="${x-9/V.k}" y="${y-9/V.k}" width="${18/V.k}" height="${18/V.k}" rx="${3/V.k}" fill="#ffd400" stroke="#171615" stroke-width="${2/V.k}"/></g>`).join('')+(G?.m==='end'?`<text x="${o.x+Math.abs(Math.sin(o.r*Math.PI/180))*44/V.k}" y="${o.y+26/V.k}" font-size="${18/V.k}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#171615" stroke-width="${5/V.k}" paint-order="stroke">${ft(o.w)}</text>`:''):`<g data-h="1" style="cursor:grab"><circle cx="${hx}" cy="${hy}" r="${20/V.k}" fill="#0000"/><circle cx="${hx}" cy="${hy}" r="${9/V.k}" fill="#fff" stroke="#171615" stroke-width="${2/V.k}"/></g>`)}
 for(const q of members())s+=`<polygon points="${pts(q,-3/V.k).join(' ')}" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width="${2/V.k}" stroke-dasharray="${6/V.k} ${4/V.k}" pointer-events="none"/>`;
@@ -302,6 +309,7 @@ $('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(skip){sk
 while(S.items.some(o=>Math.abs(o.x-x)<4&&Math.abs(o.y-y)<4)&&y<340){x-=12;y+=12}const o=mk(b.dataset.t,x,y);put(o,x,y);S.items.push(o);save();pick(o.i)};
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);$('fit').onclick=fit;const mid=()=>[V.x,V.y];$('zin').onclick=()=>zoom(1.3,mid());$('zout').onclick=()=>zoom(1/1.3,mid());
 $('snap').onclick=e=>{snap=!snap;e.currentTarget.setAttribute('aria-pressed',snap)};
+const setGrid=on=>{over=on;$('over').setAttribute('aria-pressed',on);store('planner-grid',on?'1':'0');auto?fit():draw()};$('over').onclick=()=>setGrid(!over);
 $('solid').onclick=e=>{solid=!solid;e.currentTarget.setAttribute('aria-pressed',solid)};
 $('psel').onclick=()=>{setBox(!boxing);if(!boxing&&grp.size)setGrp([])};
 $('meas').onclick=e=>{meas=!meas;if(meas&&boxing)setBox(false);if(grp.size)setGrp([]);tape=null;e.currentTarget.setAttribute('aria-pressed',meas);st.classList.toggle('tape',meas);if(meas&&sel)pick(null);draw()};
@@ -323,7 +331,7 @@ $('ld').onclick=()=>{try{load(dec($('code').value));$('dShare').close()}catch{$(
 // picture
 let dl=null;try{window.claude?.use?.('downloads')?.then(d=>dl=d,()=>{})}catch{}
 $('mk').onclick=async()=>{const c={};S.items.forEach(o=>{const n=(o.l||K[o.t].n)+(o.rows?` (${o.rows} x ${o.per})`:K[o.t].ch?`, ${o.ch} chairs`:o.t==='chair'?'':K[o.t].ln?`, ${ft(o.w)} long`:` ${ft(o.w)} x ${ft(o.d)}`);c[n]=(c[n]||0)+1});const L=Object.entries(c),per=Math.max(1,Math.ceil(L.length/3)),H=530+per*14+20,
-s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -50 690 ${H}" width="2070" height="${H*3}" font-family="Arial,sans-serif"><rect x="-20" y="-50" width="690" height="${H}" fill="#fff"/><text x="0" y="-22" font-size="20" font-weight="700">${esc(S.name||'Untitled layout')}</text><text x="649" y="-22" font-size="11" text-anchor="end">Black Box. 1 square = 1 ft</text>${room(true)}${things(true)}<g font-size="10">${L.map(([n,q],i)=>`<text x="${Math.floor(i/per)*220}" y="${482+i%per*14}">${q} x ${esc(n.length>38?n.slice(0,37)+'…':n)}</text>`).join('')}</g></svg>`;
+s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -50 690 ${H}" width="2070" height="${H*3}" font-family="Arial,sans-serif"><rect x="-20" y="-50" width="690" height="${H}" fill="#fff"/><text x="0" y="-28" font-size="20" font-weight="700">${esc(S.name||'Untitled layout')}</text><text x="649" y="-28" font-size="11" text-anchor="end">Black Box. 1 square = 1 ft</text>${room(true)}${things(true)}${over?gridLay(true,2):''}<g font-size="10">${L.map(([n,q],i)=>`<text x="${Math.floor(i/per)*220}" y="${482+i%per*14}">${q} x ${esc(n.length>38?n.slice(0,37)+'…':n)}</text>`).join('')}</g></svg>`;
 const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);try{await im.decode();const cv=document.createElement('canvas');cv.width=2070;cv.height=Math.round(H*3);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const u=cv.toDataURL('image/png'),fn=((S.name||'layout').replace(/[^\w -]/g,'')||'layout')+'.png';
 $('pic').innerHTML='<img alt="Printable plan of this layout"><p><small>Right-click, or press and hold, to save or copy the picture.</small></p>';$('pic').firstChild.src=u;
 if(dl||window.top===window.self){const b=document.createElement('button');b.textContent='Save picture';b.style.marginTop='10px';b.onclick=async()=>{if(!dl){const a=document.createElement('a');a.href=u;a.download=fn;a.click();return}try{await dl.save({filename:fn,data:await new Promise(r=>cv.toBlob(r,'image/png'))})}catch{$('msg').textContent='The picture was not saved. Press and hold it instead.'}};$('pic').prepend(b)}}
@@ -333,6 +341,6 @@ const ro=new ResizeObserver(()=>auto&&!G?fit():view());ro.observe(st);
 let first=true;
 function start(d){let s=null;try{s=clean(d?.S?d.S:JSON.parse(store('planner-now')))}catch{}if(s?.name==='Example: thrust stage'&&s.items.some(o=>o.t==='seats'))s=null;S=s||preset('thrust');if(!s)S.name='Example: thrust stage';hist=[];hi=-1;sel=null;$('name').value=S.name;save();side();fit()}
 window.claude?.hot?.snapshot?.(()=>({S}));
-start();window.claude?.hot?.ready?.(d=>{if(d?.S)start(d)});
+start();if(store('planner-grid')==='1')setGrid(true);window.claude?.hot?.ready?.(d=>{if(d?.S)start(d)});
 }
 </script></body></html>
