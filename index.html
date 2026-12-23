@@ -29,7 +29,7 @@ header button{background:#171615;color:#fff}header input{width:210px;background:
 header button:focus-visible{outline-color:#171615}
 </style>
 <header>
-<h1>Black Box planner</h1>
+<h1>BxTH Builder</h1>
 <input id="name" aria-label="Layout name" maxlength="60" placeholder="Name this layout">
 <button id="undo">Undo</button><button id="redo">Redo</button><button id="bLay">Layouts</button><button id="bShare">Share</button>
 </header>
@@ -52,12 +52,15 @@ main{position:relative;background:#33302d;overflow:hidden}
 #stage [data-i]{cursor:move}#stage.tape,#stage.box,#stage.box [data-i]{cursor:crosshair}#stage [data-g]{cursor:move!important}
 #tools{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #tools button{pointer-events:auto;background:#fff;color:#171615}#tools button[aria-pressed=true]{background:var(--tape)}
+#tools .ic{display:flex;align-items:center;gap:7px;padding-left:9px}#tools .ic svg{flex:none}
+#tools .tg{background:#fff;display:flex;align-items:center;gap:8px}.tg i{flex:none;width:38px;height:22px;border-radius:11px;background:#8b857c;position:relative;transition:background .15s}.tg i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+#tools .tg[aria-pressed=true]{background:#fff}.tg[aria-pressed=true] i{background:#171615}.tg[aria-pressed=true] i::after{transform:translateX(16px);background:var(--tape)}
 #stat{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #stat span{background:#fff;color:#171615;padding:5px 10px;border-radius:4px;font-size:15px;font-weight:500}#stat .bad{background:#b3131b;color:#fff}
 </style>
 <main>
 <svg id="stage" role="group" aria-label="Floor plan of the black box"></svg>
-<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="psel" aria-pressed="false">Select</button><button id="snap" aria-pressed="true">Snap 6"</button><button id="solid" aria-pressed="true">No overlap</button><button id="meas" aria-pressed="false">Tape measure</button></div>
+<div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit room</button><button id="psel" class="ic" aria-pressed="false" title="Select a group"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h3M18 3a2 2 0 0 1 2 2v2M3 11v3M3 18a2 2 0 0 0 2 2h2"/><path d="M11 10l10 4-4.4 1.8L14.600 20.500z" fill="currentColor"/></svg>Select</button><button id="meas" class="ic" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V10a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v8z"/><circle cx="9.500" cy="10.500" r="2.500"/><path d="M16 18h6v3M19 18v-2"/></svg>Tape measure</button><button id="snap" class="tg" aria-pressed="true"><i></i>Snap 6"</button><button id="solid" class="tg" aria-pressed="true"><i></i>No overlap</button></div>
 <div id="stat" role="status"></div>
 </main>
 
@@ -73,7 +76,7 @@ header{padding:6px 10px;gap:6px}h1{font-size:22px}header input{flex:1 1 90px;wid
 #side{border:0;border-top:1px solid var(--line);padding:10px;max-height:42vh;grid-row:3;grid-column:1/-1}#side.none{display:none}
 #add{padding:8px;grid-row:2;grid-column:1}main{grid-row:2;grid-column:2}#add h2{font-size:16px;margin-bottom:4px}
 #pal button{grid-template-columns:1fr;justify-items:center;text-align:center;gap:2px;padding:6px 4px;font-size:15px}#pal small{font-size:13px}}
-@media(max-width:600px){body{grid-template-columns:104px minmax(0,1fr)}#add{padding:6px}#add p{display:none}h1{flex:1 1 auto;width:calc(100% - 90px);margin:0;order:-2}#bShare{order:-1}#zin,#zout,.sel #tools{display:none}#tools button{padding:6px 10px;font-size:15px}#stat span{padding:3px 8px;font-size:14px}#side{max-height:38vh}#side .b{margin-bottom:8px;gap:4px}#side .b button{padding:6px 8px}#side p{margin-bottom:6px}}
+@media(max-width:600px){body{grid-template-columns:104px minmax(0,1fr)}#add{padding:6px}#add p{display:none}h1{flex:1 1 auto;width:calc(100% - 90px);margin:0;order:-2}#bShare{order:-1}#zin,#zout,.sel #tools{display:none}#tools button{padding:6px 10px;font-size:15px}#tools{left:5px;right:5px;gap:5px 4px}#fit,#tools .ic{padding:6px 5px!important;font-size:13px!important;gap:3px}#tools .ic svg{width:20px;height:20px}#tools .tg{padding:6px 7px;gap:5px;font-size:14px}#tools .tg i{width:32px;height:20px}#tools .tg i::after{width:14px;height:14px}#tools .tg[aria-pressed=true] i::after{transform:translateX(12px)}#stat span{padding:3px 8px;font-size:14px}#side{max-height:38vh}#side .b{margin-bottom:8px;gap:4px}#side .b button{padding:6px 8px}#side p{margin-bottom:6px}}
 </style>
 <aside id="side" aria-label="Details"></aside>
 
